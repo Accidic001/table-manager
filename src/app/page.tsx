@@ -1,103 +1,317 @@
-import Image from "next/image";
+
+'use client';
+import React, { useState, useEffect } from 'react';
+import {
+  Container,
+  Box,
+  Button,
+  Alert,
+  Snackbar,
+  useTheme,
+  useMediaQuery,
+  IconButton,
+  Tooltip,
+} from '@mui/material';
+import { Upload, Download, Settings } from '@mui/icons-material';
+import { useDispatch, useSelector } from 'react-redux';
+import DataTable from '@/components/DataTable/DataTable';
+import TableToolbar from '@/components/DataTable/TableToolbar';
+import ColumnManager from '@/components/DataTable/ColumnManager';
+import { importCSV, exportCSV } from '@/lib/utils';
+import { setData } from '@/store/tableSlice';
+import { RootState } from '@/store';
+
+const presetData = [
+  {
+    id: '1',
+    name: 'John Doe',
+    email: 'john.doe@example.com',
+    age: 28,
+    role: 'Frontend Developer',
+    department: 'Engineering',
+    location: 'New York'
+  },
+  {
+    id: '2', 
+    name: 'Jane Smith',
+    email: 'jane.smith@example.com',
+    age: 32,
+    role: 'UX Designer',
+    department: 'Design',
+    location: 'San Francisco'
+  },
+  {
+    id: '3',
+    name: 'Mike Johnson',
+    email: 'mike.johnson@example.com', 
+    age: 45,
+    role: 'Product Manager',
+    department: 'Product',
+    location: 'Chicago'
+  },
+  {
+    id: '4',
+    name: 'Sarah Wilson',
+    email: 'sarah.wilson@example.com',
+    age: 29,
+    role: 'Backend Developer',
+    department: 'Engineering', 
+    location: 'Austin'
+  },
+  {
+    id: '5',
+    name: 'David Brown',
+    email: 'david.brown@example.com',
+    age: 35,
+    role: 'DevOps Engineer',
+    department: 'Engineering',
+    location: 'Seattle'
+  },
+  {
+    id: '6',
+    name: 'Emily Chen',
+    email: 'emily.chen@example.com',
+    age: 26,
+    role: 'Full Stack Developer',
+    department: 'Engineering',
+    location: 'Boston'
+  },
+  {
+    id: '7',
+    name: 'Alex Rodriguez',
+    email: 'alex.rodriguez@example.com',
+    age: 31,
+    role: 'Data Scientist',
+    department: 'Data Science',
+    location: 'Miami'
+  },
+  {
+    id: '8',
+    name: 'Lisa Thompson',
+    email: 'lisa.thompson@example.com',
+    age: 29,
+    role: 'QA Engineer',
+    department: 'Quality Assurance',
+    location: 'Denver'
+  },
+  {
+    id: '9',
+    name: 'Kevin Zhang',
+    email: 'kevin.zhang@example.com',
+    age: 33,
+    role: 'Technical Lead',
+    department: 'Engineering',
+    location: 'Portland'
+  },
+  {
+    id: '10',
+    name: 'Maria Garcia',
+    email: 'maria.garcia@example.com',
+    age: 27,
+    role: 'Product Designer',
+    department: 'Design',
+    location: 'Los Angeles'
+  }
+];
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const dispatch = useDispatch();
+  const theme = useTheme();
+  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const { data, columns } = useSelector((state: RootState) => state.table);
+  const [columnManagerOpen, setColumnManagerOpen] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+  // Auto-load sample data on first visit
+  useEffect(() => {
+    if (data.length === 0) {
+      dispatch(setData(presetData));
+      setShowWelcome(true);
+    }
+  }, [data.length, dispatch]);
+
+  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      try {
+        setImportError(null);
+        const importedData = await importCSV(file);
+        
+        if (importedData.length > 0) {
+          const firstRow = importedData[0];
+          if (!firstRow.name || !firstRow.email) {
+            setImportError('CSV must contain at least "name" and "email" columns');
+            return;
+          }
+        }
+        
+        dispatch(setData(importedData));
+        setShowWelcome(true);
+      } catch (error) {
+        setImportError('Error importing CSV file. Please check the format.');
+        console.error('Import error:', error);
+      }
+      
+      event.target.value = '';
+    }
+  };
+
+  const handleExport = () => {
+    try {
+      exportCSV(data, columns);
+    } catch (error) {
+      setImportError('Error exporting CSV file');
+      console.error('Export error:', error);
+    }
+  };
+
+  const handleCloseSnackbar = () => {
+    setShowWelcome(false);
+    setImportError(null);
+  };
+
+  return (
+    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
+      <Container 
+        maxWidth="xl" 
+        sx={{ 
+          py: { xs: 2, sm: 3, md: 4 },
+          px: { xs: 1, sm: 2, md: 3 } 
+        }}
+      >
+        <Box sx={{ my: { xs: 1, sm: 2 } }}>
+          <TableToolbar />
+          
+          {/* Action Buttons - Responsive */}
+          <Box sx={{ 
+            mb: 3, 
+            display: 'flex', 
+            gap: 1, 
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: { xs: 'center', sm: 'flex-start' }
+          }}>
+            {isMobile ? (
+              <>
+                <Tooltip title="Import CSV">
+                  <IconButton
+                    component="label"
+                    color="primary"
+                    size="medium"
+                  >
+                    <Upload />
+                    <input
+                      type="file"
+                      accept=".csv"
+                      hidden
+                      onChange={handleImport}
+                    />
+                  </IconButton>
+                </Tooltip>
+                
+                <Tooltip title="Export CSV">
+                  <IconButton
+                    onClick={handleExport}
+                    disabled={data.length === 0}
+                    color="primary"
+                    size="medium"
+                  >
+                    <Download />
+                  </IconButton>
+                </Tooltip>
+                
+                <Tooltip title="Manage Columns">
+                  <IconButton
+                    onClick={() => setColumnManagerOpen(true)}
+                    color="primary"
+                    size="medium"
+                  >
+                    <Settings />
+                  </IconButton>
+                </Tooltip>
+              </>
+            ) : (
+              <>
+                <Button
+                  component="label"
+                  startIcon={<Upload />}
+                  variant="outlined"
+                  size="medium"
+                >
+                  Import CSV
+                  <input
+                    type="file"
+                    accept=".csv"
+                    hidden
+                    onChange={handleImport}
+                  />
+                </Button>
+                
+                <Button
+                  startIcon={<Download />}
+                  variant="outlined"
+                  onClick={handleExport}
+                  disabled={data.length === 0}
+                  size="medium"
+                >
+                  Export CSV
+                </Button>
+                
+                <Button
+                  startIcon={<Settings />}
+                  variant="outlined"
+                  onClick={() => setColumnManagerOpen(true)}
+                  size="medium"
+                >
+                  Manage Columns
+                </Button>
+              </>
+            )}
+          </Box>
+
+          <DataTable />
+
+          <ColumnManager
+            open={columnManagerOpen}
+            onClose={() => setColumnManagerOpen(false)}
+          />
+
+          {/* Snackbars */}
+          <Snackbar 
+            open={showWelcome} 
+            autoHideDuration={4000}
+            onClose={handleCloseSnackbar}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+            <Alert 
+              severity="info" 
+              onClose={handleCloseSnackbar}
+              sx={{ width: '100%' }}
+            >
+              {data.length > 0 
+                ? `Loaded ${data.length} records successfully!`
+                : 'Sample data loaded! Try searching, sorting, and editing the table.'
+              }
+            </Alert>
+          </Snackbar>
+
+          <Snackbar 
+            open={!!importError} 
+            autoHideDuration={6000}
+            onClose={handleCloseSnackbar}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
           >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+            <Alert 
+              severity="error" 
+              onClose={handleCloseSnackbar}
+              sx={{ width: '100%' }}
+            >
+              {importError}
+            </Alert>
+          </Snackbar>
+        </Box>
+      </Container>
+    </Box>
   );
 }
